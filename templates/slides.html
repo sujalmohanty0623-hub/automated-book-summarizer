@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Key Points — Slides View</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="/static/css/custom.css" />
+</head>
+<body class="relative min-h-screen flex flex-col">
+
+    <!-- ==================== Header ==================== -->
+    <header class="relative z-10 py-6 text-center px-4">
+        <h1 class="text-2xl font-bold gradient-text">📊 Key Points — Slides View</h1>
+        <p class="text-slate-500 text-sm mt-1">Navigate through the key insights</p>
+    </header>
+
+    <!-- ==================== Slide Area ==================== -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 pb-4">
+
+        <!-- No Data Message -->
+        <div id="noData" class="text-center text-slate-500 hidden">
+            <p class="text-lg">No data available.</p>
+            <p class="text-sm mt-1">Generate a summary first, then click "Open Slides View".</p>
+        </div>
+
+        <!-- Slide Card -->
+        <div id="slideWrapper" class="w-full max-w-3xl space-y-6">
+            <!-- Counter -->
+            <div class="text-center">
+                <span id="slideCounter" class="text-sm text-slate-500 font-medium"></span>
+            </div>
+
+            <!-- The Slide -->
+            <div id="slideCard" class="glass slide-card w-full">
+                <p id="slideText" class="text-slate-200 font-medium"></p>
+            </div>
+
+            <!-- Progress Dots -->
+            <div id="progressDots" class="flex items-center justify-center gap-2 flex-wrap"></div>
+
+            <!-- Navigation -->
+            <div class="flex items-center justify-center gap-6">
+                <button id="prevBtn" onclick="prevSlide()" class="slide-nav-btn" title="Previous">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+                </button>
+                <button id="fullscreenBtn" onclick="toggleFullscreen()" class="slide-nav-btn" title="Fullscreen">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg>
+                </button>
+                <button id="nextBtn" onclick="nextSlide()" class="slide-nav-btn" title="Next">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ==================== Keyboard Hint ==================== -->
+    <footer class="relative z-10 text-center py-4 text-slate-600 text-xs">
+        Use ← → arrow keys or buttons to navigate · Press <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-slate-400 font-mono text-[10px]">F</kbd> for fullscreen
+    </footer>
+
+    <!-- ==================== Script ==================== -->
+    <script>
+        /**
+         * Slides Window Script
+         * Reads key_points from localStorage (set by the parent window)
+         * and presents them one-at-a-time in a clean slide view.
+         */
+
+        let slides = [];
+        let currentSlide = 0;
+
+        // ----------------------------------------------------------
+        // Initialise
+        // ----------------------------------------------------------
+        document.addEventListener("DOMContentLoaded", () => {
+            const raw = localStorage.getItem("slidesData");
+            if (!raw) {
+                showNoData();
+                return;
+            }
+
+            try {
+                const data = JSON.parse(raw);
+                slides = data.key_points || [];
+            } catch {
+                showNoData();
+                return;
+            }
+
+            if (slides.length === 0) {
+                showNoData();
+                return;
+            }
+
+            buildDots();
+            showSlide(0);
+        });
+
+        // ----------------------------------------------------------
+        // Show / Hide helpers
+        // ----------------------------------------------------------
+        function showNoData() {
+            document.getElementById("noData").classList.remove("hidden");
+            document.getElementById("slideWrapper").classList.add("hidden");
+        }
+
+        // ----------------------------------------------------------
+        // Build progress dots
+        // ----------------------------------------------------------
+        function buildDots() {
+            const container = document.getElementById("progressDots");
+            container.innerHTML = "";
+            slides.forEach((_, i) => {
+                const dot = document.createElement("div");
+                dot.className = "progress-dot" + (i === 0 ? " active" : "");
+                dot.id = `dot-${i}`;
+                dot.style.cursor = "pointer";
+                dot.onclick = () => showSlide(i);
+                container.appendChild(dot);
+            });
+        }
+
+        // ----------------------------------------------------------
+        // Slide navigation
+        // ----------------------------------------------------------
+        function showSlide(index) {
+            if (index < 0 || index >= slides.length) return;
+            currentSlide = index;
+
+            // Update text
+            document.getElementById("slideText").textContent = slides[index];
+            document.getElementById("slideCounter").textContent = `${index + 1} / ${slides.length}`;
+
+            // Update dots
+            document.querySelectorAll(".progress-dot").forEach((d, i) => {
+                d.classList.toggle("active", i === index);
+            });
+
+            // Update button states
+            document.getElementById("prevBtn").disabled = (index === 0);
+            document.getElementById("nextBtn").disabled = (index === slides.length - 1);
+
+            // Animate
+            const card = document.getElementById("slideCard");
+            card.style.animation = "none";
+            // Force reflow
+            void card.offsetHeight;
+            card.style.animation = "fadeUp 0.4s ease both";
+        }
+
+        function prevSlide() { showSlide(currentSlide - 1); }
+        function nextSlide() { showSlide(currentSlide + 1); }
+
+        // ----------------------------------------------------------
+        // Keyboard navigation
+        // ----------------------------------------------------------
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowLeft")  prevSlide();
+            if (e.key === "ArrowRight") nextSlide();
+            if (e.key.toLowerCase() === "f") toggleFullscreen();
+        });
+
+        // ----------------------------------------------------------
+        // Fullscreen
+        // ----------------------------------------------------------
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen();
+            }
+        }
+    </script>
+</body>
+</html>
